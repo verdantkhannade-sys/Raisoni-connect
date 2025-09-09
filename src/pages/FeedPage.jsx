@@ -18,7 +18,7 @@ export default function FeedPage() {
     },
   });
 
-  // Load posts
+  // Load postss
   const load = async () => {
     try {
       setLoading(true);
@@ -48,8 +48,7 @@ export default function FeedPage() {
     setFile(selectedFile);
 
     if (selectedFile) {
-      // Create preview for images
-      if (selectedFile.type.startsWith('image/')) {
+      if (selectedFile.type.startsWith("image/")) {
         const reader = new FileReader();
         reader.onload = (e) => setFilePreview(e.target.result);
         reader.readAsDataURL(selectedFile);
@@ -79,13 +78,11 @@ export default function FeedPage() {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
-      // Reset form
       setNewText("");
       setFile(null);
       setFilePreview(null);
       document.getElementById("fileInput").value = "";
 
-      // Add new post to the beginning of the list
       setPosts((prev) => [data, ...prev]);
       setError("");
     } catch (err) {
@@ -96,32 +93,43 @@ export default function FeedPage() {
     }
   };
 
-  // Like a post
-  const likePost = async (id) => {
-    try {
-      const { data } = await authenticatedAxios.post(`/api/posts/${id}/like`);
-      
-      setPosts((prev) =>
-        prev.map((p) => {
-          if (p._id === id) {
-            // Toggle like - if already liked, remove like, otherwise add
-            const isLiked = p.likes?.includes(localStorage.getItem("user") ? JSON.parse(localStorage.getItem("user")).id : "");
-            const newLikesCount = isLiked ? (p.likes?.length || 1) - 1 : (p.likes?.length || 0) + 1;
-            return { ...p, likes: { length: newLikesCount } };
-          }
-          return p;
-        })
-      );
-    } catch (err) {
-      console.error("Failed to like post:", err);
-    }
-  };
+// Like a post
+const likePost = async (id) => {
+  try {
+    await authenticatedAxios.post(`/api/posts/${id}/like`);
+
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p._id === id) {
+          const userId = localStorage.getItem("user")
+            ? JSON.parse(localStorage.getItem("user")).id
+            : "";
+          const isLiked = p.likes?.includes(userId);
+
+          // Toggle like properly
+          const updatedLikes = isLiked
+            ? p.likes.filter((uid) => uid !== userId)
+            : [...(p.likes || []), userId];
+
+          return { ...p, likes: updatedLikes };
+        }
+        return p;
+      })
+    );
+  } catch (err) {
+    console.error("Failed to like post:", err);
+  }
+};
+
 
   // Comment on a post
   const commentPost = async (id, text) => {
     try {
-      const { data } = await authenticatedAxios.post(`/api/posts/${id}/comment`, { text });
-      
+      const { data } = await authenticatedAxios.post(
+        `/api/posts/${id}/comment`,
+        { text }
+      );
+
       setPosts((prev) =>
         prev.map((p) => (p._id === id ? { ...p, comments: data.comments } : p))
       );
@@ -130,60 +138,58 @@ export default function FeedPage() {
     }
   };
 
-  // Get file type for proper display
+  // Get file type
   const getFileType = (fileUrl) => {
     if (!fileUrl) return null;
-    
-    const extension = fileUrl.split('.').pop().toLowerCase();
-    
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension)) {
-      return 'image';
-    } else if (['mp4', 'webm', 'ogg'].includes(extension)) {
-      return 'video';
-    } else if (['pdf', 'doc', 'docx', 'txt'].includes(extension)) {
-      return 'document';
+
+    const extension = fileUrl.split(".").pop().toLowerCase();
+
+    if (["jpg", "jpeg", "png", "gif", "webp"].includes(extension)) {
+      return "image";
+    } else if (["mp4", "webm", "ogg"].includes(extension)) {
+      return "video";
+    } else if (["pdf", "doc", "docx", "txt"].includes(extension)) {
+      return "document";
     }
-    
-    return 'unknown';
+
+    return "unknown";
   };
 
-  // Render file based on type
+  // Render file
   const renderFile = (post) => {
     if (!post.fileUrl) return null;
-    
+
     const fileType = getFileType(post.fileUrl);
     const fullUrl = `http://localhost:5000${post.fileUrl}`;
-    
+
     switch (fileType) {
-      case 'image':
+      case "image":
         return (
           <img
             src={fullUrl}
             alt="Post attachment"
             className="mt-3 rounded-lg max-w-full max-h-96 object-cover shadow-sm"
             onError={(e) => {
-              e.target.style.display = 'none';
-              console.error('Failed to load image:', fullUrl);
+              e.target.style.display = "none";
+              console.error("Failed to load image:", fullUrl);
             }}
           />
         );
-        
-      case 'video':
+      case "video":
         return (
-          <video 
-            controls 
+          <video
+            controls
             className="mt-3 rounded-lg max-w-full max-h-96 shadow-sm"
             onError={(e) => {
-              e.target.style.display = 'none';
-              console.error('Failed to load video:', fullUrl);
+              e.target.style.display = "none";
+              console.error("Failed to load video:", fullUrl);
             }}
           >
             <source src={fullUrl} type="video/mp4" />
             Your browser does not support the video tag.
           </video>
         );
-        
-      case 'document':
+      case "document":
         return (
           <a
             href={fullUrl}
@@ -191,13 +197,9 @@ export default function FeedPage() {
             rel="noopener noreferrer"
             className="inline-flex items-center mt-3 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
           >
-            <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
-            </svg>
-            📄 View Document ({post.fileUrl.split('.').pop().toUpperCase()})
+            📄 View Document ({post.fileUrl.split(".").pop().toUpperCase()})
           </a>
         );
-        
       default:
         return (
           <a
@@ -225,13 +227,13 @@ export default function FeedPage() {
             onChange={(e) => setNewText(e.target.value)}
             disabled={loading}
           />
-          
+
           {/* File Preview */}
           {filePreview && (
             <div className="mt-3 relative">
-              <img 
-                src={filePreview} 
-                alt="Preview" 
+              <img
+                src={filePreview}
+                alt="Preview"
                 className="max-h-40 rounded-lg object-cover"
               />
               <button
@@ -247,7 +249,7 @@ export default function FeedPage() {
               </button>
             </div>
           )}
-          
+
           <div className="flex items-center justify-between mt-4">
             <input
               id="fileInput"
@@ -257,7 +259,7 @@ export default function FeedPage() {
               accept="image/*,video/*,.pdf,.doc,.docx,.txt"
               disabled={loading}
             />
-            
+
             <button
               type="submit"
               disabled={loading || (!newText.trim() && !file)}
@@ -269,7 +271,7 @@ export default function FeedPage() {
         </form>
       </div>
 
-      {/* Error message */}
+      {/* Error */}
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
           {error}
@@ -289,12 +291,14 @@ export default function FeedPage() {
         {posts.length === 0 && !loading ? (
           <div className="text-center py-12">
             <div className="text-gray-400 text-6xl mb-4">📝</div>
-            <p className="text-gray-500">No posts yet. Be the first to share something!</p>
+            <p className="text-gray-500">
+              No posts yet. Be the first to share something!
+            </p>
           </div>
         ) : (
           posts.map((post) => (
             <div key={post._id} className="bg-white rounded-xl shadow-md p-6">
-              {/* Post Header */}
+              {/* Header */}
               <div className="flex items-center mb-4">
                 <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
                   <span className="text-blue-600 font-semibold">
@@ -314,37 +318,31 @@ export default function FeedPage() {
                 </div>
               </div>
 
-              {/* Post Content */}
+              {/* Content */}
               {post.content && (
                 <div className="mb-4 text-gray-800 whitespace-pre-wrap">
                   {post.content}
                 </div>
               )}
 
-              {/* File Attachment */}
+              {/* Attachment */}
               {renderFile(post)}
 
-              {/* Post Actions */}
+              {/* Actions */}
               <div className="flex items-center gap-6 mt-4 pt-4 border-t border-gray-100">
-                <button 
+                <button
                   onClick={() => likePost(post._id)}
                   className="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition-colors"
                 >
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z" />
-                  </svg>
-                  Like ({post.likes?.length || 0})
+                  👍 Like ({post.likes?.length || 0})
                 </button>
-                
+
                 <button className="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition-colors">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zM7 8H5v2h2V8zm2 0h2v2H9V8zm6 0h-2v2h2V8z" clipRule="evenodd" />
-                  </svg>
-                  Comment ({post.comments?.length || 0})
+                  💬 Comment ({post.comments?.length || 0})
                 </button>
               </div>
 
-              {/* Comments Section */}
+              {/* Comments */}
               <div className="mt-4 space-y-3">
                 {post.comments?.map((comment, index) => (
                   <div key={index} className="flex gap-3">
@@ -368,7 +366,7 @@ export default function FeedPage() {
                     </div>
                   </div>
                 ))}
-                
+
                 {/* Add Comment */}
                 <div className="flex gap-3">
                   <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
